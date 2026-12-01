@@ -70,6 +70,7 @@ class TizenPlugin extends PluginPlatform implements NativeOrDartPlugin {
     this.dartPluginClass,
     this.dartFileName,
     this.fileName,
+    this.dependencies = const <String>[],
     required this.isDevDependency,
   });
 
@@ -78,6 +79,7 @@ class TizenPlugin extends PluginPlatform implements NativeOrDartPlugin {
     String name,
     Directory directory,
     YamlMap yaml, {
+    List<String> dependencies = const <String>[],
     required bool isDevDependency,
   }) {
     final Object? pluginClass = yaml[kPluginClass];
@@ -127,6 +129,7 @@ class TizenPlugin extends PluginPlatform implements NativeOrDartPlugin {
       dartPluginClass: dartPluginClass as String?,
       dartFileName: dartFileName as String?,
       fileName: fileName as String?,
+      dependencies: dependencies,
       isDevDependency: isDevDependency,
     );
   }
@@ -140,6 +143,9 @@ class TizenPlugin extends PluginPlatform implements NativeOrDartPlugin {
   final String? dartPluginClass;
   final String? dartFileName;
   final String? fileName;
+
+  /// The names of the packages this plugin depends on, from its pubspec.
+  final List<String> dependencies;
   final bool isDevDependency;
 
   @override
@@ -510,18 +516,87 @@ Future<List<TizenPlugin>> findTizenPlugins(
       isDevDependency: dependency.isExclusiveDevDependency,
       fileSystem: fs,
     );
-    if (plugin == null) {
-      continue;
-    } else if (dartOnly && !plugin.hasDart()) {
-      continue;
-    } else if (cppOnly && (!plugin.hasMethodChannel() || plugin.isDotnet())) {
-      continue;
-    } else if (dotnetOnly && (!plugin.hasMethodChannel() || !plugin.isDotnet())) {
-      continue;
+    if (plugin != null) {
+      plugins.add(plugin);
     }
-    plugins.add(plugin);
   }
-  return plugins;
+  return _sortByDependencies(plugins).where((TizenPlugin plugin) {
+    if (dartOnly && !plugin.hasDart()) {
+      return false;
+    } else if (cppOnly && (!plugin.hasMethodChannel() || plugin.isDotnet())) {
+      return false;
+    } else if (dotnetOnly && (!plugin.hasMethodChannel() || !plugin.isDotnet())) {
+      return false;
+    }
+    return true;
+  }).toList();
+}
+
+/// Sorts [plugins] so that dependencies are listed before dependent plugins.
+///
+/// Plugins without a dependency relationship are sorted alphabetically by
+/// name. Dependency cycles are broken predictably.
+///
+/// Source: [sortByDependencies] in `flutter_plugins.dart`
+List<TizenPlugin> _sortByDependencies(List<TizenPlugin> plugins) {
+  final pluginMap = <String, TizenPlugin>{for (final TizenPlugin p in plugins) p.name: p};
+  if (pluginMap.length <= 1) {
+    return plugins;
+  }
+
+  final inDegree = <String, int>{};
+  final dependents = <String, List<String>>{
+    for (final String name in pluginMap.keys) name: <String>[],
+  };
+
+  for (final TizenPlugin p in pluginMap.values) {
+    final Set<String> directDeps =
+        p.dependencies.where((String dep) => dep != p.name && pluginMap.containsKey(dep)).toSet();
+    inDegree[p.name] = directDeps.length;
+    for (final dep in directDeps) {
+      dependents[dep]!.add(p.name);
+    }
+  }
+
+  final List<String> available = inDegree.entries
+      .where((MapEntry<String, int> entry) => entry.value == 0)
+      .map((MapEntry<String, int> entry) => entry.key)
+      .toList()
+    ..sort();
+
+  final sortedPlugins = <TizenPlugin>[];
+  final placed = <String>{};
+
+  while (placed.length < pluginMap.length) {
+    if (available.isEmpty) {
+      // Cycle detected among remaining unplaced plugins.
+      // Select the unplaced plugin with smallest in-degree, breaking ties alphabetically.
+      final List<String> unplaced =
+          pluginMap.keys.where((String k) => !placed.contains(k)).toList();
+      unplaced.sort((String a, String b) {
+        final int degComp = inDegree[a]!.compareTo(inDegree[b]!);
+        return degComp != 0 ? degComp : a.compareTo(b);
+      });
+      available.add(unplaced.first);
+    }
+    final String current = available.removeAt(0);
+    if (placed.add(current)) {
+      sortedPlugins.add(pluginMap[current]!);
+      final newlyAvailable = <String>[];
+      for (final String dependent in dependents[current]!) {
+        inDegree[dependent] = inDegree[dependent]! - 1;
+        if (inDegree[dependent] == 0 && !placed.contains(dependent)) {
+          newlyAvailable.add(dependent);
+        }
+      }
+      if (newlyAvailable.isNotEmpty) {
+        available.addAll(newlyAvailable);
+        available.sort();
+      }
+    }
+  }
+
+  return sortedPlugins;
 }
 
 /// Source: [_pluginFromPackage] in `flutter_plugins.dart`
@@ -564,10 +639,12 @@ Future<TizenPlugin?> _pluginFromPackage(
   if (platformsYaml == null || platformsYaml[TizenPlugin.kConfigKey] == null) {
     return null;
   }
+  final dependencies = pubspec['dependencies'] as YamlMap?;
   return TizenPlugin.fromYaml(
     name,
     packageDir.childDirectory('tizen'),
     platformsYaml[TizenPlugin.kConfigKey]! as YamlMap,
+    dependencies: dependencies == null ? <String>[] : <String>[...dependencies.keys.cast<String>()],
     isDevDependency: isDevDependency,
   );
 }

@@ -647,6 +647,81 @@ type = staticLib
     ProcessManager: () => FakeProcessManager.any(),
   }, testOn: 'posix');
 
+  testUsingContext('Lists plugin dependencies before dependent plugins', () async {
+    await validatesComputeTransitiveDependencies(<Package>[
+      (
+        name: 'my_app',
+        pluginType: PluginType.none,
+        dependencies: <String>['plugin_a', 'plugin_b'],
+        devDependencies: <String>[],
+      ),
+      (
+        name: 'plugin_a',
+        pluginType: PluginType.native,
+        dependencies: <String>['plugin_z'],
+        devDependencies: <String>[],
+      ),
+      (
+        name: 'plugin_b',
+        pluginType: PluginType.native,
+        dependencies: <String>[],
+        devDependencies: <String>[],
+      ),
+      (
+        name: 'plugin_z',
+        pluginType: PluginType.native,
+        dependencies: <String>[],
+        devDependencies: <String>[],
+      ),
+    ]);
+    project = FlutterProject.fromDirectoryTest(fileSystem.currentDirectory);
+
+    final List<TizenPlugin> plugins = await findTizenPlugins(project);
+    expect(
+      plugins.map((TizenPlugin p) => p.name),
+      <String>['plugin_b', 'plugin_z', 'plugin_a'],
+    );
+  }, overrides: <Type, Generator>{
+    FileSystem: () => fileSystem,
+    ProcessManager: () => FakeProcessManager.any(),
+  }, testOn: 'posix');
+
+  testUsingContext('Keeps dependency order through plugins of other types', () async {
+    await validatesComputeTransitiveDependencies(<Package>[
+      (
+        name: 'my_app',
+        pluginType: PluginType.none,
+        dependencies: <String>['a_dart'],
+        devDependencies: <String>[],
+      ),
+      (
+        name: 'a_dart',
+        pluginType: PluginType.dart,
+        dependencies: <String>['m_native'],
+        devDependencies: <String>[],
+      ),
+      (
+        name: 'm_native',
+        pluginType: PluginType.native,
+        dependencies: <String>['z_dart'],
+        devDependencies: <String>[],
+      ),
+      (
+        name: 'z_dart',
+        pluginType: PluginType.dart,
+        dependencies: <String>[],
+        devDependencies: <String>[],
+      ),
+    ]);
+    project = FlutterProject.fromDirectoryTest(fileSystem.currentDirectory);
+
+    final List<TizenPlugin> plugins = await findTizenPlugins(project, dartOnly: true);
+    expect(plugins.map((TizenPlugin p) => p.name), <String>['z_dart', 'a_dart']);
+  }, overrides: <Type, Generator>{
+    FileSystem: () => fileSystem,
+    ProcessManager: () => FakeProcessManager.any(),
+  }, testOn: 'posix');
+
   TizenPlugin pluginFromYaml(String yaml) => TizenPlugin.fromYaml(
         'some_plugin',
         fileSystem.directory('/some_plugin/tizen'),
