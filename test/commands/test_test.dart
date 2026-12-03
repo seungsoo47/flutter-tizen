@@ -176,7 +176,7 @@ dev_dependencies:
     ]);
 
     final File generatedEntrypoint =
-        fileSystem.file('/.tmp_rand0/rand0/some_integration_test.dart');
+        fileSystem.file('/build/test/tizen/some_integration_test.dart');
     expect(testWrapper.lastArgs, contains(generatedEntrypoint.uri.toString()));
     expect(generatedEntrypoint.readAsStringSync(), contains('''
 //

@@ -49,7 +49,12 @@ class TizenTestRunner implements FlutterTestRunner {
       logger: globals.logger,
     );
     final List<TizenPlugin> dartPlugins = await findTizenPlugins(project, dartOnly: true);
-    final Directory runnerDir = globals.fs.systemTempDirectory.createTempSync();
+    // Use a fixed path so that the build cache is reused across test runs.
+    // See: https://github.com/flutter/flutter/pull/191594
+    final Directory runnerDir = project.buildDirectory
+        .childDirectory('test')
+        .childDirectory('tizen')
+      ..createSync(recursive: true);
 
     final newTestFiles = <Uri>[];
     for (final File testFile in testFiles.map((Uri uri) => globals.fs.file(uri))) {
