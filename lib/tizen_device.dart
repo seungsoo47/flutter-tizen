@@ -578,6 +578,9 @@ class TizenDevice extends Device {
   @override
   Future<void> dispose() async {
     _logReader?.dispose();
+    // A disposed log reader cannot be restarted. Create a new one if the app
+    // is started again (for example, by the next integration test file).
+    _logReader = null;
     await _portForwarder?.dispose();
   }
 

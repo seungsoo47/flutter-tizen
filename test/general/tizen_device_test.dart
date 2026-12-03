@@ -463,6 +463,19 @@ TestDeviceId            tcp:2345        tcp:1234
 
     expect(processManager, hasNoRemainingExpectations);
   });
+
+  testUsingContext('TizenDevice.dispose discards the log reader', () async {
+    final TizenDevice device = _createTizenDevice(
+      processManager: processManager,
+      fileSystem: fileSystem,
+    );
+    final deviceLogReader = FakeDeviceLogReader();
+    device.setLogReader(deviceLogReader);
+
+    await device.dispose();
+
+    expect(await device.getLogReader(), isNot(same(deviceLogReader)));
+  });
 }
 
 class _FakeTizenManifest extends Fake implements TizenManifest {
