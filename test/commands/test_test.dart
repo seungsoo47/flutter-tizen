@@ -169,6 +169,7 @@ dev_dependencies:
   ]
 }
 ''');
+    fileSystem.file('integration_test/sub/some_integration_test.dart').createSync(recursive: true);
     await runner.run(const <String>[
       'test',
       '--no-pub',
@@ -176,8 +177,15 @@ dev_dependencies:
     ]);
 
     final File generatedEntrypoint =
-        fileSystem.file('/build/test/tizen/some_integration_test.dart');
+        fileSystem.file('/build/test/tizen/integration_test/some_integration_test.dart');
     expect(testWrapper.lastArgs, contains(generatedEntrypoint.uri.toString()));
+    final File subGeneratedEntrypoint =
+        fileSystem.file('/build/test/tizen/integration_test/sub/some_integration_test.dart');
+    expect(testWrapper.lastArgs, contains(subGeneratedEntrypoint.uri.toString()));
+    expect(
+      subGeneratedEntrypoint.readAsStringSync(),
+      contains("import 'file:///integration_test/sub/some_integration_test.dart' as entrypoint;"),
+    );
     expect(generatedEntrypoint.readAsStringSync(), contains('''
 //
 // Generated file. Do not edit.

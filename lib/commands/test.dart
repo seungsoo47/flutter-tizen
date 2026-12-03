@@ -69,7 +69,14 @@ class TizenTestRunner implements FlutterTestRunner {
         'dartLanguageVersion': languageVersion.toString(),
         'plugins': dartPlugins.map((TizenPlugin plugin) => plugin.toMap()),
       };
-      final File newTestFile = runnerDir.childFile(testFile.basename);
+      // Keep the directory structure so that test files with the same name in
+      // different directories do not overwrite each other.
+      final String testPath = testFile.absolute.path;
+      final File newTestFile = runnerDir.childFile(
+        globals.fs.path.isWithin(project.directory.path, testPath)
+            ? globals.fs.path.relative(testPath, from: project.directory.path)
+            : testFile.basename,
+      );
       await renderTemplateToFile(
         '''
 //
