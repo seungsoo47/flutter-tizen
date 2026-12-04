@@ -147,6 +147,39 @@ void main() {
           ),
     });
 
+    testUsingContext('Builds TPK into the configured build directory', () async {
+      fileSystem.file('tizen/tizen-manifest.xml')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(_kTizenManifestContents);
+      project = FlutterProject.fromDirectoryTest(
+        fileSystem.currentDirectory,
+        null,
+        fileSystem.directory('out'),
+      );
+
+      await TizenBuilder().buildTpk(
+        project: project,
+        tizenBuildInfo: tizenBuildInfo,
+        targetFile: 'main.dart',
+      );
+
+      expect(
+        logger.statusText,
+        contains('Built out/tizen/tpk/package_id-1.0.0.tpk (0.0MB)'),
+      );
+    }, overrides: <Type, Generator>{
+      FileSystem: () => fileSystem,
+      ProcessManager: () => FakeProcessManager.any(),
+      Logger: () => logger,
+      TizenSdk: () => FakeTizenSdk(fileSystem),
+      BuildSystem: () => TestBuildSystem.all(
+            BuildResult(success: true),
+            (Target target, Environment environment) {
+              environment.outputDir.childFile('package_id-1.0.0.tpk').createSync(recursive: true);
+            },
+          ),
+    });
+
     testUsingContext('Performs code size analysis', () async {
       fileSystem.file('tizen/tizen-manifest.xml')
         ..createSync(recursive: true)
@@ -245,6 +278,31 @@ void main() {
       );
 
       expect(logger.statusText, contains('Built build/tizen/module'));
+    }, overrides: <Type, Generator>{
+      FileSystem: () => fileSystem,
+      ProcessManager: () => FakeProcessManager.any(),
+      Logger: () => logger,
+      TizenSdk: () => FakeTizenSdk(fileSystem),
+      BuildSystem: () => TestBuildSystem.all(BuildResult(success: true)),
+    });
+
+    testUsingContext('Builds module into the configured build directory', () async {
+      fileSystem.file('tizen/tizen-manifest.xml')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(_kTizenManifestContents);
+      project = FlutterProject.fromDirectoryTest(
+        fileSystem.currentDirectory,
+        null,
+        fileSystem.directory('out'),
+      );
+
+      await TizenBuilder().buildModule(
+        project: project,
+        tizenBuildInfo: tizenBuildInfo,
+        targetFile: 'main.dart',
+      );
+
+      expect(logger.statusText, contains('Built out/tizen/module'));
     }, overrides: <Type, Generator>{
       FileSystem: () => fileSystem,
       ProcessManager: () => FakeProcessManager.any(),
