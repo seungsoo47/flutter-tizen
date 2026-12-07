@@ -63,6 +63,9 @@ class TizenCreateCommand extends CreateCommand {
 
   String get appType => stringArg('app-type') ?? 'ui';
 
+  /// Whether the Tizen templates are copied into the Flutter templates.
+  bool _renderingTizenTemplates = false;
+
   String get tizenLanguage {
     if (argResults!.wasParsed('tizen-language')) {
       return stringArg('tizen-language')!;
@@ -175,6 +178,13 @@ class TizenCreateCommand extends CreateCommand {
       templateContext['tizenIdentifier'] = templateContext['androidIdentifier'];
       // Example app is always generated in C#.
       templateContext['tizenLanguage'] = 'csharp';
+    }
+
+    // The service and multi app templates replace lib/main.dart, so the counter
+    // widget test would not compile or pass. Upstream skips it the same way
+    // when --sample or --empty replaces lib/main.dart.
+    if (_renderingTizenTemplates && appType != 'ui') {
+      templateNames = templateNames.where((name) => name != 'app_test_widget').toList();
     }
 
     return super.generateApp(
@@ -360,6 +370,7 @@ class TizenCreateCommand extends CreateCommand {
       // templates cannot be overriden because the implementation is private.
       // So we have to copy Tizen templates into the directory manually.
       await _copyTizenTemplatesToFlutter();
+      _renderingTizenTemplates = true;
 
       return await _runCommand();
     } finally {

@@ -99,6 +99,7 @@ void main() {
     expect(projectDir.childFile('tizen/App.cs'), exists);
     expect(projectDir.childFile('tizen/Runner.csproj'), exists);
     expect(projectDir.childFile('tizen/tizen-manifest.xml'), exists);
+    expect(projectDir.childFile('test/widget_test.dart'), exists);
   }, overrides: <Type, Generator>{});
 
   testUsingContext('Can create a C++ service app project', () async {
@@ -122,6 +123,7 @@ void main() {
     expect(projectDir.childFile('tizen/.gitignore'), exists);
     expect(projectDir.childFile('tizen/project_def.prop'), exists);
     expect(projectDir.childFile('tizen/tizen-manifest.xml'), exists);
+    expect(projectDir.childFile('test/widget_test.dart'), isNot(exists));
   }, overrides: <Type, Generator>{});
 
   testUsingContext('Can create a C++ multi app project', () async {
@@ -146,6 +148,7 @@ void main() {
 
     expect(projectDir.childDirectory('tizen/ui').listSync(), isNotEmpty);
     expect(projectDir.childDirectory('tizen/service').listSync(), isNotEmpty);
+    expect(projectDir.childFile('test/widget_test.dart'), isNot(exists));
   }, overrides: <Type, Generator>{});
 
   testUsingContext('Can create a C++ plugin project', () async {
