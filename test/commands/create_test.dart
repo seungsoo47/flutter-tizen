@@ -8,8 +8,10 @@ import 'package:args/command_runner.dart';
 import 'package:file_testing/file_testing.dart';
 import 'package:flutter_tizen/commands/create.dart';
 import 'package:flutter_tizen/tizen_pub.dart';
+import 'package:flutter_tools/src/artifacts.dart';
 import 'package:flutter_tools/src/base/context.dart';
 import 'package:flutter_tools/src/base/file_system.dart';
+import 'package:flutter_tools/src/base/io.dart';
 import 'package:flutter_tools/src/base/logger.dart';
 import 'package:flutter_tools/src/base/net.dart';
 import 'package:flutter_tools/src/cache.dart';
@@ -147,6 +149,30 @@ void main() {
     expect(projectDir.childDirectory('tizen/ui').listSync(), isNotEmpty);
     expect(projectDir.childDirectory('tizen/service').listSync(), isNotEmpty);
   }, overrides: <Type, Generator>{});
+
+  // Source: 'has correct content and formatting with plugin template' in
+  // `commands.shard/permeable/create_test.dart`
+  for (final appType in <String>['service', 'multi']) {
+    testUsingContext('Generates formatted Dart code for a $appType app project', () async {
+      final TizenCreateCommand command = createCommand();
+      final CommandRunner<void> runner = createTestCommandRunner(command);
+      await runner.run(<String>[
+        'create',
+        '--no-pub',
+        '--platforms=tizen',
+        '--app-type=$appType',
+        projectDir.path,
+      ]);
+
+      final File mainDart = projectDir.childFile('lib/main.dart');
+      final ProcessResult result = await Process.run(
+        globals.artifacts!.getArtifactPath(Artifact.engineDartBinary),
+        <String>['format', '--output=show', mainDart.path],
+        workingDirectory: projectDir.path,
+      );
+      expect(result.stdout, contains(mainDart.readAsStringSync()), reason: mainDart.path);
+    }, overrides: <Type, Generator>{});
+  }
 
   testUsingContext('Can create a C++ plugin project', () async {
     final TizenCreateCommand command = createCommand();

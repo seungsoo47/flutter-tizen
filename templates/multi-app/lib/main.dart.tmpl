@@ -32,19 +32,21 @@ void serviceMain() {
   // In this example, we use Tizen's Message Port API (messageport_tizen) to
   // send serialized messages from the service application to the UI
   // application. Modify this with your own logic.
-  RemotePort.connect(_kAppId, _kPortName).then((RemotePort remotePort) async {
-    while (true) {
-      if (await remotePort.check()) {
-        await remotePort.send('text message');
-      } else {
-        break;
-      }
-      await Future<void>.delayed(const Duration(seconds: 1));
-    }
-  }).whenComplete(() async {
-    // Close the application if the connection has failed or ended.
-    await SystemNavigator.pop();
-  });
+  RemotePort.connect(_kAppId, _kPortName)
+      .then((RemotePort remotePort) async {
+        while (true) {
+          if (await remotePort.check()) {
+            await remotePort.send('text message');
+          } else {
+            break;
+          }
+          await Future<void>.delayed(const Duration(seconds: 1));
+        }
+      })
+      .whenComplete(() async {
+        // Close the application if the connection has failed or ended.
+        await SystemNavigator.pop();
+      });
 }
 
 class MyApp extends StatefulWidget {
@@ -100,9 +102,7 @@ class _MyAppState extends State<MyApp> {
   Widget build(BuildContext context) {
     return MaterialApp(
       home: Scaffold(
-        appBar: AppBar(
-          title: const Text('Tizen Multi App Demo'),
-        ),
+        appBar: AppBar(title: const Text('Tizen Multi App Demo')),
         body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
