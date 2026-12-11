@@ -17,13 +17,21 @@ import '../src/test_flutter_command_runner.dart';
 void main() {
   setUpAll(Cache.disableLocking);
 
+  void createTizenApp(Directory directory, String name, {bool workspaceMember = false}) {
+    directory.childFile('tizen/Runner.csproj').createSync(recursive: true);
+    directory.childFile('pubspec.yaml')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(
+        "name: $name\nenvironment:\n  sdk: '^3.6.0'\n"
+        '${workspaceMember ? 'resolution: workspace\n' : ''}'
+        'dependencies:\n  flutter:\n    sdk: flutter\n',
+      );
+  }
+
   Directory createProjectDirectory(String name) {
     final Directory project = globals.fs.systemTempDirectory.createTempSync(name);
     addTearDown(() => tryToDelete(project));
-    project.childFile('tizen/Runner.csproj').createSync(recursive: true);
-    project
-        .childFile('pubspec.yaml')
-        .writeAsStringSync("name: $name\nenvironment:\n  sdk: '^3.0.0'\n");
+    createTizenApp(project, name);
     writePackageConfigFiles(directory: project, mainLibName: name);
     return project;
   }
@@ -44,5 +52,31 @@ void main() {
     await pub(<String>['get', '--offline', '-C${first.path}', '--directory=${second.path}']);
     expect(first.childFile(registrant), isNot(exists));
     expect(second.childFile(registrant), exists);
+  });
+
+  testUsingContext('pub get generates Tizen files in the example app', () async {
+    final Directory project = createProjectDirectory('host');
+    final Directory example = project.childDirectory('example');
+    createTizenApp(example, 'host_example');
+    await pub(<String>['get', '--offline', '--no-example', '-C${project.path}']);
+    expect(project.childFile(registrant), exists);
+    expect(example.childFile(registrant), isNot(exists));
+    await pub(<String>['get', '--offline', '-C${project.path}']);
+    expect(example.childFile(registrant), exists);
+  });
+
+  testUsingContext('pub get generates Tizen files in workspace packages using Flutter', () async {
+    final Directory workspace = globals.fs.systemTempDirectory.createTempSync('workspace');
+    addTearDown(() => tryToDelete(workspace));
+    // A plain Dart workspace root with a stray tizen directory.
+    workspace.childFile('tizen/Runner.csproj').createSync(recursive: true);
+    workspace.childFile('pubspec.yaml').writeAsStringSync(
+          "name: workspace\nenvironment:\n  sdk: '^3.6.0'\nworkspace:\n  - app\n",
+        );
+    final Directory app = workspace.childDirectory('app');
+    createTizenApp(app, 'app', workspaceMember: true);
+    await pub(<String>['get', '--offline', '-C${workspace.path}']);
+    expect(workspace.childFile(registrant), isNot(exists));
+    expect(app.childFile(registrant), exists);
   });
 }
