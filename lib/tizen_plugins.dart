@@ -732,7 +732,10 @@ Future<void> _writeAppDepndencyInfo(
   FlutterProject project,
 ) async {
   YamlMap? packagesFromPubspecLock() {
-    final File pubspec = project.directory.childFile('pubspec.lock');
+    // In a pub workspace, pubspec.lock is in the workspace root next to
+    // .dart_tool/package_config.json, not in the member package.
+    final File pubspec =
+        findPackageConfigFileOrDefault(project.directory).parent.parent.childFile('pubspec.lock');
     if (!pubspec.existsSync()) {
       return null;
     }

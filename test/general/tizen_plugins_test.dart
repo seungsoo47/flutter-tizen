@@ -573,6 +573,77 @@ internal class GeneratedPluginRegistrant
     ProcessManager: () => FakeProcessManager.any(),
   }, testOn: 'posix');
 
+  testUsingContext('Reads plugin versions from the workspace pubspec.lock', () async {
+    const Package app = (
+      name: 'my_app',
+      pluginType: PluginType.none,
+      dependencies: <String>['some_native_plugin'],
+      devDependencies: <String>[],
+    );
+    const Package plugin = (
+      name: 'some_native_plugin',
+      pluginType: PluginType.native,
+      dependencies: <String>[],
+      devDependencies: <String>[],
+    );
+    fileSystem.file('/pubspec.yaml').writeAsStringSync('''
+name: workspace
+workspace:
+  - app
+''');
+    fileSystem.file('/app/tizen/tizen-manifest.xml').createSync(recursive: true);
+    fileSystem.file('/app/pubspec.yaml').writeAsStringSync('''
+name: my_app
+resolution: workspace
+dependencies:
+  some_native_plugin: {path: ../some_native_plugin}
+''');
+    fileSystem.file('/some_native_plugin/pubspec.yaml')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(getPubspecString(plugin));
+    fileSystem.file('/.dart_tool/package_config.json')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(jsonEncode(<String, Object?>{
+        'configVersion': 2,
+        'packages': <Object?>[
+          for (final (String name, String root) in <(String, String)>[
+            ('workspace', '../'),
+            ('my_app', '../app'),
+            ('some_native_plugin', '../some_native_plugin'),
+          ])
+            <String, Object?>{
+              'name': name,
+              'rootUri': root,
+              'packageUri': 'lib/',
+              'languageVersion': '3.7',
+            },
+        ],
+      }));
+    writePackageGraph(<Package>[app, plugin]);
+    fileSystem.file('/pubspec.lock').writeAsStringSync('''
+packages:
+  some_native_plugin:
+    dependency: "direct main"
+    version: "1.2.3"
+''');
+    project = FlutterProject.fromDirectoryTest(fileSystem.directory('/app'));
+    await injectTizenPlugins(project);
+
+    final File appDepsJson = fileSystem.file('/app/tizen/.app.deps.json');
+    expect(appDepsJson, exists);
+    expect(appDepsJson.readAsStringSync(), contains('''
+  "plugins": [
+    {
+      "name": "some_native_plugin",
+      "version": "1.2.3"
+    }
+  ],
+'''));
+  }, overrides: <Type, Generator>{
+    FileSystem: () => fileSystem,
+    ProcessManager: () => FakeProcessManager.any(),
+  }, testOn: 'posix');
+
   testUsingContext('Generates plugins & extra info file for C#', () async {
     fileSystem.file('tizen/Runner.csproj').createSync(recursive: true);
     fileSystem.file('tizen/tizen-manifest.xml').createSync(recursive: true);
