@@ -21,6 +21,7 @@ class TizenDriveCommand extends DriveCommand with DartPluginRegistry, TizenRequi
   });
 
   ArgResults? _argResults;
+  late String _userTargetFile;
 
   @override
   ArgResults? get argResults => _argResults ?? super.argResults;
@@ -31,10 +32,30 @@ class TizenDriveCommand extends DriveCommand with DartPluginRegistry, TizenRequi
   /// can't be re-parsed because it also contains global options.
   @override
   Future<FlutterCommandResult> verifyThenRunCommand(String? commandPath) {
+    _userTargetFile = targetFile;
     final ArgResults results = super.argResults!;
     _argResults =
         results['driver'] == null ? _DriverArgResults(results, _defaultDriverFile()) : null;
     return super.verifyThenRunCommand(commandPath);
+  }
+
+  /// [DriveCommand.runCommand] gives this hint only when [targetFile] is in
+  /// `test_driver`, which is never true for `generated_main.dart`. Give it
+  /// here when [DartPluginRegistry] has replaced the user's target.
+  ///
+  /// Source: [DriveCommand.runCommand] in `drive.dart`
+  @override
+  Future<FlutterCommandResult> runCommand() async {
+    final FileSystem fs = globals.fs;
+    if (targetFile != _userTargetFile &&
+        fs.path.isWithin('test_driver', _userTargetFile) &&
+        await fs.type(stringArg('driver')!) != FileSystemEntityType.file) {
+      globals.printError(
+        'The file path passed to --target should be an app entrypoint that '
+        'contains a "main()". Did you mean "flutter drive --driver $_userTargetFile"?',
+      );
+    }
+    return super.runCommand();
   }
 
   /// Source: [DriveCommand._getTestFile] in `drive.dart`

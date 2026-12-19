@@ -53,6 +53,54 @@ void main() {
     ProcessManager: () => FakeProcessManager.any(),
   }, testOn: 'posix');
 
+  testUsingContext('Suggests --driver when the target is in test_driver', () async {
+    final command = TizenDriveCommand(
+      buildSystem: TestBuildSystem.all(BuildResult(success: true)),
+      buildTargets: const BuildTargetsImpl(),
+      toolContext: const DelegatingToolContext(),
+    );
+    fileSystem.file('test_driver/app_test.dart').createSync();
+
+    await expectLater(
+      () => createTestCommandRunner(command).run(<String>[
+        'drive',
+        '--no-pub',
+        '--target=test_driver/app_test.dart',
+      ]),
+      throwsToolExit(message: 'Test file not found: /test_driver/app_test_test.dart'),
+    );
+    expect(
+      testLogger.errorText,
+      contains('Did you mean "flutter drive --driver test_driver/app_test.dart"?'),
+    );
+  }, overrides: <Type, Generator>{
+    FileSystem: () => fileSystem,
+    ProcessManager: () => FakeProcessManager.any(),
+  }, testOn: 'posix');
+
+  testUsingContext('Suggests --driver only once without a Tizen project', () async {
+    final command = TizenDriveCommand(
+      buildSystem: TestBuildSystem.all(BuildResult(success: true)),
+      buildTargets: const BuildTargetsImpl(),
+      toolContext: const DelegatingToolContext(),
+    );
+    fileSystem.directory('tizen').deleteSync(recursive: true);
+    fileSystem.file('test_driver/app_test.dart').createSync();
+
+    await expectLater(
+      () => createTestCommandRunner(command).run(<String>[
+        'drive',
+        '--no-pub',
+        '--target=test_driver/app_test.dart',
+      ]),
+      throwsToolExit(message: 'Test file not found: /test_driver/app_test_test.dart'),
+    );
+    expect('Did you mean'.allMatches(testLogger.errorText), hasLength(1));
+  }, overrides: <Type, Generator>{
+    FileSystem: () => fileSystem,
+    ProcessManager: () => FakeProcessManager.any(),
+  }, testOn: 'posix');
+
   testUsingContext('Validates imports of the default driver', () async {
     final command = TizenDriveCommand(
       buildSystem: TestBuildSystem.all(BuildResult(success: true)),
