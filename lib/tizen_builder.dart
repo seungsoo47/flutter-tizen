@@ -39,7 +39,6 @@ TizenBuilder? get tizenBuilder => context.get<TizenBuilder>();
 /// - [AndroidGradleBuilder.buildApk] in `gradle.dart`
 /// - [BuildIOSFrameworkCommand._produceAppFramework] in `build_ios_framework.dart` (build target)
 /// - [AssembleCommand.runCommand] in `assemble.dart` (performance measurement)
-/// - [BundleBuilder.build] in `bundle_builder.dart` (error reporting)
 /// - [buildLinux] in `build_linux.dart` (code size)
 class TizenBuilder {
   TizenBuilder();
@@ -100,15 +99,7 @@ class TizenBuilder {
     try {
       final BuildResult result = await globals.buildSystem.build(target, environment);
       if (!result.success) {
-        for (final ExceptionMeasurement measurement in result.exceptions.values) {
-          globals.printError(
-            'Target ${measurement.target} failed: ${measurement.exception}',
-            stackTrace: (measurement.fatal && measurement.exception is! ToolExit)
-                ? measurement.stackTrace
-                : null,
-          );
-        }
-        throwToolExit('The build failed.');
+        _throwBuildFailure(result);
       }
 
       if (buildInfo.performanceMeasurementFile != null) {
@@ -227,10 +218,7 @@ class TizenBuilder {
     try {
       final BuildResult result = await globals.buildSystem.build(target, environment);
       if (!result.success) {
-        for (final ExceptionMeasurement measurement in result.exceptions.values) {
-          globals.printError(measurement.exception.toString());
-        }
-        throwToolExit('The build failed.');
+        _throwBuildFailure(result);
       }
     } finally {
       status.stop();
@@ -241,5 +229,18 @@ class TizenBuilder {
       '${globals.logger.terminal.successMark} Built $relativeOutPath',
       color: TerminalColor.green,
     );
+  }
+
+  /// See: [BundleBuilder.build] in `bundle_builder.dart`
+  Never _throwBuildFailure(BuildResult result) {
+    for (final ExceptionMeasurement measurement in result.exceptions.values) {
+      globals.printError(
+        'Target ${measurement.target} failed: ${measurement.exception}',
+        stackTrace: (measurement.fatal && measurement.exception is! ToolExit)
+            ? measurement.stackTrace
+            : null,
+      );
+    }
+    throwToolExit('The build failed.');
   }
 }
