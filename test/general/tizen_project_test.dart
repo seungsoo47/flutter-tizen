@@ -5,7 +5,9 @@
 import 'package:file/memory.dart';
 import 'package:file_testing/file_testing.dart';
 import 'package:flutter_tizen/tizen_project.dart';
+import 'package:flutter_tools/src/base/error_handling_io.dart';
 import 'package:flutter_tools/src/base/file_system.dart';
+import 'package:flutter_tools/src/base/platform.dart';
 import 'package:flutter_tools/src/project.dart';
 import 'package:xml/xml.dart';
 
@@ -104,5 +106,29 @@ void main() {
     expect(uiReleaseDir, isNot(exists));
     expect(serviceDebugDir, isNot(exists));
     expect(serviceReleaseDir, isNot(exists));
+  });
+
+  testUsingContext('Continues cleaning if a directory cannot be accessed or deleted', () {
+    fileSystem = ErrorHandlingFileSystem(
+      delegate: MemoryFileSystem.test(opHandle: (String path, FileSystemOp operation) {
+        if ((operation == FileSystemOp.exists && path.endsWith('flutter')) ||
+            (operation == FileSystemOp.delete && path.endsWith('bin'))) {
+          throw FileSystemException('Failed', path, const OSError('Permission denied', 13));
+        }
+      }),
+      platform: FakePlatform(),
+    );
+    project =
+        TizenProject.fromFlutter(FlutterProject.fromDirectoryTest(fileSystem.currentDirectory));
+    project.manifestFile.createSync(recursive: true);
+    project.editableDirectory.childFile('Runner.csproj').createSync(recursive: true);
+    project.editableDirectory.childDirectory('bin').createSync();
+    final Directory objDir = project.editableDirectory.childDirectory('obj')..createSync();
+
+    project.clean();
+
+    expect(testLogger.errorText, contains('Failed to remove tizen/flutter'));
+    expect(testLogger.errorText, contains('Failed to remove tizen/bin'));
+    expect(objDir, isNot(exists));
   });
 }

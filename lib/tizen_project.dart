@@ -4,6 +4,7 @@
 // found in the LICENSE file.
 
 import 'package:file/file.dart';
+import 'package:flutter_tools/src/base/error_handling_io.dart';
 import 'package:flutter_tools/src/base/file_system.dart';
 import 'package:flutter_tools/src/base/logger.dart';
 import 'package:flutter_tools/src/cache.dart';
@@ -175,17 +176,21 @@ class TizenProject extends FlutterProjectPlatform {
 
   /// Source: [CleanCommand.deleteFile] in `clean.dart` (simplified)
   void _deleteFile(FileSystemEntity file) {
-    if (!file.existsSync()) {
-      return;
-    }
     final String path = file.fileSystem.path.relative(file.path);
-    final Status status = globals.logger.startProgress('Deleting $path...');
     try {
-      file.deleteSync(recursive: true);
+      ErrorHandlingFileSystem.noExitOnFailure(() {
+        if (!file.existsSync()) {
+          return;
+        }
+        final Status status = globals.logger.startProgress('Deleting $path...');
+        try {
+          file.deleteSync(recursive: true);
+        } finally {
+          status.stop();
+        }
+      });
     } on FileSystemException catch (error) {
       globals.printError('Failed to remove $path: $error');
-    } finally {
-      status.stop();
     }
   }
 }
