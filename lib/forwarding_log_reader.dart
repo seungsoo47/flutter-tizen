@@ -9,6 +9,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_tools/src/base/common.dart';
 import 'package:flutter_tools/src/base/terminal.dart';
+import 'package:flutter_tools/src/base/utils.dart';
 import 'package:flutter_tools/src/device.dart';
 import 'package:flutter_tools/src/device_port_forwarder.dart';
 import 'package:flutter_tools/src/globals.dart' as globals;
@@ -101,6 +102,17 @@ class ForwardingLogReader extends DeviceLogReader {
     RegExp('Thread removed.+ from display:'),
   ];
 
+  /// See: `AdbLogReader._onLine` in `android_device.dart`
+  void _handleLine(String line) {
+    // Closing the socket flushes the last line, possibly after [dispose].
+    if (_linesController.isClosed ||
+        line.isEmpty ||
+        _filteredTexts.any((RegExp re) => re.hasMatch(line))) {
+      return;
+    }
+    _linesController.add(_colorizePrefix(line));
+  }
+
   Future<Socket?> _connectAndListen() async {
     globals.printTrace('Connecting to localhost:$hostPort...');
     Socket? socket = await _socketFactory('localhost', hostPort);
@@ -108,32 +120,33 @@ class ForwardingLogReader extends DeviceLogReader {
     const decoder = Utf8Decoder(allowMalformed: true);
     final completer = Completer<void>();
 
+    // A line or a multi-byte character may be split across socket reads.
+    final logBytes = StreamController<List<int>>();
+    logBytes.stream.transform(utf8AllowMalformedLineDecoder).listen(_handleLine);
+
     socket.listen(
       (Uint8List data) {
-        String response = decoder.convert(data).trim();
+        List<int> bytes = data;
         if (!completer.isCompleted) {
+          final String response = decoder.convert(data);
           if (response.startsWith('ACCEPTED')) {
-            response = response.substring(8);
+            bytes = data.sublist(8);
           } else {
             globals.printError(
-              'Invalid message received from the device logger: $response',
+              'Invalid message received from the device logger: ${response.trim()}',
             );
             socket?.destroy();
             socket = null;
           }
           completer.complete();
         }
-        for (final String line in LineSplitter.split(response)) {
-          if (line.isEmpty || _filteredTexts.any((RegExp re) => re.hasMatch(line))) {
-            continue;
-          }
-          _linesController.add(_colorizePrefix(line));
-        }
+        logBytes.add(bytes);
       },
       onError: (Object error) {
         globals.printError(
           'An error occurred while reading from socket: $error',
         );
+        unawaited(logBytes.close());
         if (!completer.isCompleted) {
           socket?.destroy();
           socket = null;
@@ -141,6 +154,7 @@ class ForwardingLogReader extends DeviceLogReader {
         }
       },
       onDone: () {
+        unawaited(logBytes.close());
         if (!completer.isCompleted) {
           socket?.destroy();
           socket = null;

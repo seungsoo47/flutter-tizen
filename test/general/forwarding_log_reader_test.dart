@@ -37,6 +37,57 @@ void main() {
     expect(await logReader.logLines.first, equals('Message'));
   });
 
+  testUsingContext('Can receive lines split across socket reads', () async {
+    final List<int> bytes = utf8.encode('ACCEPTED[I] 한글\n[I]   indented\n');
+    final ForwardingLogReader logReader = await ForwardingLogReader.createLogReader(
+      device,
+      socketFactory: (String host, int port) async => _FakeWorkingSocket.fromChunks(<List<int>>[
+        // Split in the middle of a multi-byte character, and before a space.
+        bytes.sublist(0, 13),
+        bytes.sublist(13, 22),
+        bytes.sublist(22),
+      ]),
+    );
+    final Future<List<String>> lines = logReader.logLines.take(2).toList();
+    await logReader.start();
+
+    expect(await lines, equals(<String>['[I] 한글', '[I]   indented']));
+  });
+
+  testUsingContext('Flushes an incomplete line on a socket error', () async {
+    final chunks = StreamController<Uint8List>();
+    final ForwardingLogReader logReader = await ForwardingLogReader.createLogReader(
+      device,
+      socketFactory: (String host, int port) async => _FakeWorkingSocket.fromStream(chunks.stream),
+    );
+    final Future<String> line = logReader.logLines.first;
+    chunks.add(utf8.encode('ACCEPTED[I] incomplete'));
+    await logReader.start();
+    chunks.addError(const SocketException('Connection reset by peer'));
+
+    expect(await line, equals('[I] incomplete'));
+    expect(logger.errorText, contains('Connection reset by peer'));
+  }, overrides: <Type, Generator>{
+    Logger: () => logger,
+  });
+
+  testUsingContext('Can be disposed before an incomplete line is flushed', () async {
+    final chunks = StreamController<Uint8List>();
+    final ForwardingLogReader logReader = await ForwardingLogReader.createLogReader(
+      device,
+      socketFactory: (String host, int port) async => _FakeWorkingSocket.fromStream(chunks.stream),
+    );
+    chunks.add(utf8.encode('ACCEPTED[I] incomplete'));
+    await logReader.start();
+
+    final Future<List<String>> lines = logReader.logLines.toList();
+    logReader.dispose();
+    await chunks.close();
+    await pumpEventQueue();
+
+    expect(await lines, isEmpty);
+  });
+
   testUsingContext('The device logger is unresponsive', () async {
     final ForwardingLogReader logReader = await ForwardingLogReader.createLogReader(
       device,
@@ -123,9 +174,15 @@ class _FakeNoResponseSocket extends _FakeSocket {
 }
 
 class _FakeWorkingSocket extends _FakeSocket {
-  _FakeWorkingSocket(this._message);
+  _FakeWorkingSocket(String message)
+      : this.fromChunks(<List<int>>[utf8.encode('ACCEPTED'), utf8.encode(message)]);
 
-  final String _message;
+  _FakeWorkingSocket.fromChunks(List<List<int>> chunks)
+      : this.fromStream(Stream<Uint8List>.fromIterable(chunks.map(Uint8List.fromList)));
+
+  _FakeWorkingSocket.fromStream(this._stream);
+
+  final Stream<Uint8List> _stream;
 
   @override
   StreamSubscription<Uint8List> listen(
@@ -134,12 +191,7 @@ class _FakeWorkingSocket extends _FakeSocket {
     void Function()? onDone,
     bool? cancelOnError,
   }) {
-    const encoder = Utf8Encoder();
-    final stream = Stream<Uint8List>.fromIterable(<Uint8List>[
-      encoder.convert('ACCEPTED'),
-      encoder.convert(_message),
-    ]);
-    return stream.listen(
+    return _stream.listen(
       onData,
       onError: onError,
       onDone: onDone,
