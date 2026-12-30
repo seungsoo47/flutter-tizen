@@ -404,6 +404,7 @@ class TizenDevice extends Device {
 
     final engineArgs = <String>[
       if (debuggingOptions.enableDartProfiling) '--enable-dart-profiling',
+      if (debuggingOptions.profileStartup) '--profile-startup',
       if (traceStartup) '--trace-startup',
       if (route != null) '--route=$route',
       if (debuggingOptions.enableSoftwareRendering) '--enable-software-rendering',
@@ -423,6 +424,8 @@ class TizenDevice extends Device {
       if (debuggingOptions.enableFlutterGpu) '--enable-flutter-gpu',
       if (debuggingOptions.enableVulkanValidation) '--enable-vulkan-validation',
       if (debuggingOptions.debuggingEnabled) ...<String>[
+        if (debuggingOptions.deviceVmServicePort != null)
+          '--vm-service-port=${debuggingOptions.deviceVmServicePort}',
         '--enable-checked-mode',
         if (debuggingOptions.startPaused) '--start-paused',
         if (debuggingOptions.disableServiceAuthCodes) '--disable-service-auth-codes',

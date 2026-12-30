@@ -105,6 +105,8 @@ void main() {
       prebuiltApplication: true,
       debuggingOptions: DebuggingOptions.enabled(
         BuildInfo.debug,
+        deviceVmServicePort: 12345,
+        profileStartup: true,
         dartFlags: '--enable-asserts,--trace-reload',
         traceAllowlist: 'foo,bar',
         traceSkiaAllowlist: 'skia.a,skia.b',
@@ -120,10 +122,12 @@ void main() {
     expect(
       engineArgs,
       containsAll(<String>[
+        '--profile-startup',
         '--route=/foo',
         '--trace-allowlist=foo,bar',
         '--trace-skia-allowlist=skia.a,skia.b',
         '--trace-to-file=trace.binpb',
+        '--vm-service-port=12345',
         '--dart-flags=--enable-asserts,--trace-reload',
       ]),
     );
