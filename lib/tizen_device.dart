@@ -405,23 +405,16 @@ class TizenDevice extends Device {
     final engineArgs = <String>[
       if (debuggingOptions.enableDartProfiling) '--enable-dart-profiling',
       if (traceStartup) '--trace-startup',
-      if (route != null) ...<String>['--route', route],
+      if (route != null) '--route=$route',
       if (debuggingOptions.enableSoftwareRendering) '--enable-software-rendering',
       if (debuggingOptions.skiaDeterministicRendering) '--skia-deterministic-rendering',
       if (debuggingOptions.traceSkia) '--trace-skia',
-      if (debuggingOptions.traceAllowlist != null) ...<String>[
-        '--trace-allowlist',
-        debuggingOptions.traceAllowlist!,
-      ],
-      if (debuggingOptions.traceSkiaAllowlist != null) ...<String>[
-        '--trace-skia-allowlist',
-        debuggingOptions.traceSkiaAllowlist!,
-      ],
+      if (debuggingOptions.traceAllowlist != null)
+        '--trace-allowlist=${debuggingOptions.traceAllowlist}',
+      if (debuggingOptions.traceSkiaAllowlist != null)
+        '--trace-skia-allowlist=${debuggingOptions.traceSkiaAllowlist}',
       if (debuggingOptions.traceSystrace) '--trace-systrace',
-      if (debuggingOptions.traceToFile != null) ...<String>[
-        '--trace-to-file',
-        debuggingOptions.traceToFile!,
-      ],
+      if (debuggingOptions.traceToFile != null) '--trace-to-file=${debuggingOptions.traceToFile}',
       if (debuggingOptions.endlessTraceBuffer) '--endless-trace-buffer',
       if (debuggingOptions.profileMicrotasks) '--profile-microtasks',
       if (debuggingOptions.purgePersistentCache) '--purge-persistent-cache',
@@ -434,13 +427,12 @@ class TizenDevice extends Device {
         if (debuggingOptions.startPaused) '--start-paused',
         if (debuggingOptions.disableServiceAuthCodes) '--disable-service-auth-codes',
         if (debuggingOptions.disableServiceOriginCheck) '--disable-service-origin-check',
-        if (debuggingOptions.dartFlags.isNotEmpty) ...<String>[
-          '--dart-flags',
-          debuggingOptions.dartFlags,
-        ],
+        if (debuggingOptions.dartFlags.isNotEmpty) '--dart-flags=${debuggingOptions.dartFlags}',
         if (debuggingOptions.useTestFonts) '--use-test-fonts',
         if (debuggingOptions.verboseSystemLogs) '--verbose-logging',
       ],
+      // The embedder reads this value from the next line, and the engine stops
+      // parsing at the first argument without "--". Keep it after all engine options.
       if (logReader is ForwardingLogReader) ...<String>[
         '--tizen-logging-port',
         logReader.hostPort.toString(),

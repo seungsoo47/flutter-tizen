@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:file/memory.dart';
+import 'package:flutter_tizen/forwarding_log_reader.dart';
 import 'package:flutter_tizen/tizen_device.dart';
 import 'package:flutter_tizen/tizen_tpk.dart';
 import 'package:flutter_tools/src/base/file_system.dart';
@@ -93,16 +94,21 @@ void main() {
       ),
     ]);
 
-    final deviceLogReader = FakeDeviceLogReader();
+    final deviceLogReader = _FakeForwardingLogReader();
     deviceLogReader.addLine('The Dart VM service is listening on http://127.0.0.1:12345');
     device.setLogReader(deviceLogReader);
     device.portForwarder = const NoOpDevicePortForwarder();
 
     final LaunchResult launchResult = await device.startApp(
       tpk,
+      route: '/foo',
       prebuiltApplication: true,
       debuggingOptions: DebuggingOptions.enabled(
         BuildInfo.debug,
+        dartFlags: '--enable-asserts,--trace-reload',
+        traceAllowlist: 'foo,bar',
+        traceSkiaAllowlist: 'skia.a,skia.b',
+        traceToFile: 'trace.binpb',
         enableImpeller: ImpellerStatus.disabled,
         disableServiceOriginCheck: true,
       ),
@@ -111,6 +117,20 @@ void main() {
 
     final List<String> engineArgs =
         fileSystem.file('/.tmp_rand0/rand0/$appId.rpm').readAsLinesSync();
+    expect(
+      engineArgs,
+      containsAll(<String>[
+        '--route=/foo',
+        '--trace-allowlist=foo,bar',
+        '--trace-skia-allowlist=skia.a,skia.b',
+        '--trace-to-file=trace.binpb',
+        '--dart-flags=--enable-asserts,--trace-reload',
+      ]),
+    );
+    // The engine ignores all options after the first argument without "--", so
+    // only the port number may lack it, at the very end.
+    expect(engineArgs.take(engineArgs.length - 1), everyElement(startsWith('--')));
+    expect(engineArgs.skip(engineArgs.length - 2), <String>['--tizen-logging-port', '23456']);
     expect(engineArgs, contains('--enable-impeller=false'));
     expect(engineArgs, contains('--disable-service-origin-check'));
     expect(launchResult.started, isTrue);
@@ -463,6 +483,14 @@ TestDeviceId            tcp:2345        tcp:1234
 
     expect(processManager, hasNoRemainingExpectations);
   });
+}
+
+class _FakeForwardingLogReader extends FakeDeviceLogReader implements ForwardingLogReader {
+  @override
+  int get hostPort => 23456;
+
+  @override
+  Future<void> start() async {}
 }
 
 class _FakeTizenManifest extends Fake implements TizenManifest {
