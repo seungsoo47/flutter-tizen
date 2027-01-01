@@ -194,6 +194,13 @@ void main() {
         logger.statusText,
         contains('A summary of your TPK analysis can be found at'),
       );
+      expect(
+        logger.statusText,
+        contains(
+          '${Cache.flutterRoot}/bin/dart devtools '
+          '--appSizeBase=${codeSizeFile.absolute.path}',
+        ),
+      );
     }, overrides: <Type, Generator>{
       FileSystem: () => fileSystem,
       ProcessManager: () => FakeProcessManager.any(),

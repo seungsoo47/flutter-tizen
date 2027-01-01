@@ -163,12 +163,14 @@ class TizenBuilder {
         'A summary of your TPK analysis can be found at: ${outputFile.path}',
       );
 
-      // DevTools expects a file path relative to the .flutter-devtools/ dir.
-      final String relativeAppSizePath = outputFile.path.split('.flutter-devtools/').last.trim();
+      // Only flutter-tizen/bin is expected to be in PATH, so print the full path.
+      final String dart = globals.fs.path.join(Cache.flutterRoot!, 'bin', 'dart');
+      // The "Open file" hint is needed because DevTools rejects absolute paths:
+      // https://github.com/flutter/devtools/pull/9844
       globals.printStatus(
-        '\nTo analyze your app size in Dart DevTools, run the following commands:\n\n'
-        '\$ flutter-tizen pub global activate devtools\n'
-        '\$ flutter-tizen pub global run devtools --appSizeBase=$relativeAppSizePath\n',
+        '\nTo analyze your app size in Dart DevTools, run the following command:\n'
+        '$dart devtools --appSizeBase=${outputFile.path}\n'
+        'If the file is not loaded automatically, select it using "Open file" in DevTools.',
       );
     }
   }
