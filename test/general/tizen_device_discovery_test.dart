@@ -99,4 +99,11 @@ List of devices attached
     expect(diagnostics[0], contains('is offline'));
     expect(diagnostics[1], contains('is not authorized'));
   });
+
+  testWithoutContext('Returns no devices and diagnostics when sdb cannot be run', () async {
+    processManager.excludedExecutables = <String>{FakeTizenSdk(fileSystem).sdb.path};
+
+    expect(await discovery.pollingGetDevices(), isEmpty);
+    expect(await discovery.getDiagnostics(), isEmpty);
+  });
 }

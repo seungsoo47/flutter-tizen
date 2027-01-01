@@ -56,11 +56,11 @@ class TizenDeviceDiscovery extends PollingDeviceDiscovery {
     Duration? timeout,
     bool forWirelessDiscovery = false,
   }) async {
-    if (_tizenSdk == null || !_tizenSdk.sdb.existsSync()) {
+    if (_doesNotHaveSdb()) {
       return <TizenDevice>[];
     }
 
-    final RunResult result = await _processUtils.run(<String>[_tizenSdk.sdb.path, 'devices']);
+    final RunResult result = await _processUtils.run(<String>[_tizenSdk!.sdb.path, 'devices']);
     if (result.exitCode != 0) {
       throwToolExit('sdb failed to list attached devices:\n$result');
     }
@@ -110,11 +110,11 @@ class TizenDeviceDiscovery extends PollingDeviceDiscovery {
 
   @override
   Future<List<String>> getDiagnostics() async {
-    if (_tizenSdk == null) {
+    if (_doesNotHaveSdb()) {
       return <String>[];
     }
 
-    final RunResult result = await _processUtils.run(<String>[_tizenSdk.sdb.path, 'devices']);
+    final RunResult result = await _processUtils.run(<String>[_tizenSdk!.sdb.path, 'devices']);
     if (result.exitCode != 0) {
       return <String>[];
     }
@@ -156,6 +156,11 @@ class TizenDeviceDiscovery extends PollingDeviceDiscovery {
       }
     }
     return messages;
+  }
+
+  /// Source: [AndroidDevices._doesNotHaveAdb] in `android_device_discovery.dart`
+  bool _doesNotHaveSdb() {
+    return _tizenSdk == null || !_processManager.canRun(_tizenSdk.sdb.path);
   }
 
   @override
